@@ -112,8 +112,10 @@ void loadConfig(JsonDocument& configJson) {
   wifiSSID = secretsJson["wifiSSID"].as<String>();
   wifiPass = secretsJson["wifiPass"].as<String>();
   serverPass = secretsJson["serverPass"].as<String>();
-  wsServerIp = secretsJson["wsServerIp"].as<String>();
-  wsServerPort = secretsJson["wsServerPort"] ? secretsJson["wsServerPort"].as<int>() : DEFAULT_WS_PORT;
+  wsServerHostname = secretsJson["wsServerHostname"].as<String>();
+  Serial.println("wsServerHostname from config: " + wsServerHostname);
+  Serial.println("wsServerPort from config: " + String(secretsJson["wsServerPort"].as<int>()) + ' ' + secretsJson["wsServerPort"].as<int>());
+  wsServerPort = String(secretsJson["wsServerPort"].as<int>()) == String(0) ? DEFAULT_WS_PORT : secretsJson["wsServerPort"].as<int>();
 
   JsonObject phCalibration = settingsConfig["phCalibration"];
   phCalibration4Mv = phCalibration["ph4Mv"] ? phCalibration["ph4Mv"].as<int>() : 0;
@@ -153,8 +155,7 @@ void setup(void) {
   activityLed.setState("okBlink");
   activityLed.update();
 
-  while (!Serial)
-  { // to remove for prod
+  while (!Serial) { // to remove for prod
     activityLed.update();
     delay(50);
   };
@@ -163,8 +164,7 @@ void setup(void) {
   JsonDocument config = getConfig();
   loadConfig(config);
 
-  if (wifiSSID == "" || !wifiSSID)
-  {
+  if (wifiSSID == "" || !wifiSSID || wsServerHostname == "" || !wsServerHostname || wsServerHostname == "null") {
     bt_begin();
     return;
   }
@@ -172,8 +172,8 @@ void setup(void) {
   setupWifi();
   setupDateTime();
 
-  Serial.println("Setting up devices...");
-  setupDevices(config);
+  // Serial.println("Setting up devices...");
+  // setupDevices(config);
 
   scheduleButton.setState(true);
 

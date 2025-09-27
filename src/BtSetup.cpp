@@ -2,34 +2,46 @@
 
 String tempSSID = "";
 String tempWifiPass = "";
+String tempWsServerHostname = "";
+String tempWsServerPort = "";
 
 BLECharacteristic btSSIDCharacteristic(BT_SSID_CHARACTERISTIC_UUID,
-                                       BLECharacteristic::PROPERTY_READ |
-                                           BLECharacteristic::PROPERTY_WRITE);
+  BLECharacteristic::PROPERTY_READ |
+  BLECharacteristic::PROPERTY_WRITE);
 
 BLECharacteristic btWifiPassCharacteristic(
-    BT_WIFIPASS_CHARACTERISTIC_UUID,
-    BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  BT_WIFIPASS_CHARACTERISTIC_UUID,
+  BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+
+BLECharacteristic btWsServerHostnameCharacteristic(BT_WS_SERVER_HOSTNAME_CHARACTERISTIC_UUID,
+  BLECharacteristic::PROPERTY_READ |
+  BLECharacteristic::PROPERTY_WRITE);
+
+BLECharacteristic btWsServerPortCharacteristic(BT_WS_SERVER_PORT_CHARACTERISTIC_UUID,
+  BLECharacteristic::PROPERTY_READ |
+  BLECharacteristic::PROPERTY_WRITE);
 
 BLECharacteristic btWifiListCharacteristic(BT_WIFI_LIST_CHARACTERISTIC_UUID,
-                                           BLECharacteristic::PROPERTY_READ);
+  BLECharacteristic::PROPERTY_READ);
 
 BLECharacteristic btConfigDoneCharacteristic(
-    BT_CONFIG_DONE_CHARACTERISTIC_UUID,
-    BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  BT_CONFIG_DONE_CHARACTERISTIC_UUID,
+  BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
 
 BLECharacteristic btWifiTestedCharacteristic(
-    BT_WIFI_TESTED_CHARACTERISTIC_UUID,
-    BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY |
-        BLECharacteristic::PROPERTY_INDICATE |
-        BLECharacteristic::PROPERTY_WRITE);
+  BT_WIFI_TESTED_CHARACTERISTIC_UUID,
+  BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_NOTIFY |
+  BLECharacteristic::PROPERTY_INDICATE |
+  BLECharacteristic::PROPERTY_WRITE);
 
 BLECharacteristic btRestartCharacteristic(
-    BT_RESTART_CHARACTERISTIC_UUID,
-    BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  BT_RESTART_CHARACTERISTIC_UUID,
+  BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
 
 BLEDescriptor btSSIDDescriptor(BT_SSID_DESCRIPTOR_UUID);
 BLEDescriptor btWifiPassDescriptor(BT_WIFIPASS_DESCRIPTOR_UUID);
+BLEDescriptor btWsServerHostnameDescriptor(BT_WS_SERVER_HOSTNAME_DESCRIPTOR_UUID);
+BLEDescriptor btWsServerPortDescriptor(BT_WS_SERVER_PORT_DESCRIPTOR_UUID);
 BLEDescriptor btWifiListDescriptor(BT_WIFI_LIST_DESCRIPTOR_UUID);
 BLEDescriptor btConfigDoneDescriptor(BT_CONFIG_DONE_DESCRIPTOR_UUID);
 BLEDescriptor btRestartDescriptor(BT_RESTART_DESCRIPTOR_UUID);
@@ -48,7 +60,7 @@ class ServerCallbacks : public BLEServerCallbacks {
 };
 
 class CharacCallbacks : public BLECharacteristicCallbacks {
- public:
+public:
   String name;
   CharacCallbacks(String name) : name(name) {}
 
@@ -61,18 +73,30 @@ class CharacCallbacks : public BLECharacteristicCallbacks {
       return;
     }
 
-    if (name == BT_SSID_CHARACTERISTIC_NAME) {
+    else if (name == BT_WS_SERVER_HOSTNAME_CHARACTERISTIC_NAME) {
+      tempWsServerHostname = value;
+    }
+    else if (name == BT_WS_SERVER_PORT_CHARACTERISTIC_NAME) {
+      tempWsServerPort = value;
+    }
+    else if (name == BT_SSID_CHARACTERISTIC_NAME) {
       tempSSID = value;
       btWifiTestedCharacteristic.setValue("false");
-    } else if (name == BT_WIFIPASS_CHARACTERISTIC_NAME) {
+    }
+    else if (name == BT_WIFIPASS_CHARACTERISTIC_NAME) {
       tempWifiPass = value;
       btWifiTestedCharacteristic.setValue("false");
-    } else if (name == BT_CONFIG_DONE_CHARACTERISTIC_NAME) {
+    }
+    else if (name == BT_CONFIG_DONE_CHARACTERISTIC_NAME) {
       Serial.println("Config done: " + value);
+      Serial.println("Temporary values:");
       Serial.println("SSID: " + tempSSID);
       Serial.println("Password: " + tempWifiPass);
+      Serial.println("WebSocket Server Hostname: " + tempWsServerHostname);
+      Serial.println("WebSocket Server Port: " + tempWsServerPort);
       if (value == "true" && tempSSID.length() > 0 &&
-          tempWifiPass.length() > 0) {
+        tempWifiPass.length() > 0 &&
+        tempWsServerHostname.length() > 0) {
         bool testWifiResult = bt_testWifi(tempSSID, tempWifiPass);
         if (testWifiResult) {
           Serial.println("WiFi credentials are correct");
@@ -81,15 +105,18 @@ class CharacCallbacks : public BLECharacteristicCallbacks {
           bool isSaved = bt_saveCredToSD();
           if (isSaved) {
             Serial.println("WiFi credentials saved to SD card");
-          } else {
+          }
+          else {
             Serial.println("Failed to save WiFi credentials to SD card");
           }
-        } else {
+        }
+        else {
           btWifiTestedCharacteristic.setValue("error");
           btWifiTestedCharacteristic.notify();
         }
       }
-    } else if (name == BT_RESTART_CHARACTERISTIC_NAME) {
+    }
+    else if (name == BT_RESTART_CHARACTERISTIC_NAME) {
       if (value == "true") {
         ESP.restart();
       }
@@ -108,7 +135,7 @@ bool bt_testWifi(String ssid, String pass) {
   WiFi.begin(ssid.c_str(), pass.c_str());
 
   int wifiTries = 0;
-  Serial.print("WiFi Connecting...");
+  Serial.print("WiFi testing connection...");
   while (WiFi.status() != WL_CONNECTED) {
     activityLed.update();
     delay(500);
@@ -144,7 +171,8 @@ String bt_listWifiAccessPoints() {
 
   if (totalNetworks == 0) {
     Serial.println("No networks found");
-  } else {
+  }
+  else {
     for (int i = 0; i < totalNetworks; ++i) {
       WifiNetwork wifiNetwork;
       String encryption;
@@ -153,35 +181,35 @@ String bt_listWifiAccessPoints() {
       wifiNetwork.rssi = WiFi.RSSI(i);
 
       switch (WiFi.encryptionType(i)) {
-        case WIFI_AUTH_OPEN:
-          encryption = "open";
-          break;
-        case WIFI_AUTH_WEP:
-          encryption = "WEP";
-          break;
-        case WIFI_AUTH_WPA_PSK:
-          encryption = "WPA";
-          break;
-        case WIFI_AUTH_WPA2_PSK:
-          encryption = "WPA2";
-          break;
-        case WIFI_AUTH_WPA_WPA2_PSK:
-          encryption = "WPA+WPA2";
-          break;
-        case WIFI_AUTH_WPA2_ENTERPRISE:
-          encryption = "WPA2-EAP";
-          break;
-        case WIFI_AUTH_WPA3_PSK:
-          encryption = "WPA3";
-          break;
-        case WIFI_AUTH_WPA2_WPA3_PSK:
-          encryption = "WPA2+WPA3";
-          break;
-        case WIFI_AUTH_WAPI_PSK:
-          encryption = "WAPI";
-          break;
-        default:
-          encryption = "unknown";
+      case WIFI_AUTH_OPEN:
+        encryption = "open";
+        break;
+      case WIFI_AUTH_WEP:
+        encryption = "WEP";
+        break;
+      case WIFI_AUTH_WPA_PSK:
+        encryption = "WPA";
+        break;
+      case WIFI_AUTH_WPA2_PSK:
+        encryption = "WPA2";
+        break;
+      case WIFI_AUTH_WPA_WPA2_PSK:
+        encryption = "WPA+WPA2";
+        break;
+      case WIFI_AUTH_WPA2_ENTERPRISE:
+        encryption = "WPA2-EAP";
+        break;
+      case WIFI_AUTH_WPA3_PSK:
+        encryption = "WPA3";
+        break;
+      case WIFI_AUTH_WPA2_WPA3_PSK:
+        encryption = "WPA2+WPA3";
+        break;
+      case WIFI_AUTH_WAPI_PSK:
+        encryption = "WAPI";
+        break;
+      default:
+        encryption = "unknown";
       }
       wifiNetwork.encryptionType = encryption;
       wifiNetworksMap.emplace(i, wifiNetwork);
@@ -238,9 +266,19 @@ void bt_begin() {
 
   btSSIDDescriptor.setValue(BT_SSID_CHARACTERISTIC_NAME);
   btWifiPassDescriptor.setValue(BT_WIFIPASS_CHARACTERISTIC_NAME);
+  btWsServerHostnameDescriptor.setValue(BT_WS_SERVER_HOSTNAME_CHARACTERISTIC_NAME);
+  btWsServerPortDescriptor.setValue(BT_WS_SERVER_PORT_CHARACTERISTIC_NAME);
   btWifiListDescriptor.setValue(BT_WIFI_LIST_CHARACTERISTIC_NAME);
   btConfigDoneDescriptor.setValue(BT_CONFIG_DONE_CHARACTERISTIC_NAME);
   btRestartDescriptor.setValue(BT_RESTART_CHARACTERISTIC_NAME);
+
+  pService->addCharacteristic(&btWsServerHostnameCharacteristic);
+  btWsServerHostnameCharacteristic.addDescriptor(&btWsServerHostnameDescriptor);
+  btWsServerHostnameCharacteristic.setValue("");
+
+  pService->addCharacteristic(&btWsServerPortCharacteristic);
+  btWsServerPortCharacteristic.addDescriptor(&btWsServerPortDescriptor);
+  btWsServerPortCharacteristic.setValue("");
 
   pService->addCharacteristic(&btSSIDCharacteristic);
   btSSIDCharacteristic.addDescriptor(&btSSIDDescriptor);
@@ -274,18 +312,22 @@ void bt_begin() {
   pAdvertising->setMinPreferred(0x06);
   BLEDevice::startAdvertising();
 
+  btWsServerHostnameCharacteristic.setCallbacks(
+    new CharacCallbacks(BT_WS_SERVER_HOSTNAME_CHARACTERISTIC_NAME));
+  btWsServerPortCharacteristic.setCallbacks(
+    new CharacCallbacks(BT_WS_SERVER_PORT_CHARACTERISTIC_NAME));
   btSSIDCharacteristic.setCallbacks(
-      new CharacCallbacks(BT_SSID_CHARACTERISTIC_NAME));
+    new CharacCallbacks(BT_SSID_CHARACTERISTIC_NAME));
   btWifiPassCharacteristic.setCallbacks(
-      new CharacCallbacks(BT_WIFIPASS_CHARACTERISTIC_NAME));
+    new CharacCallbacks(BT_WIFIPASS_CHARACTERISTIC_NAME));
   btWifiListCharacteristic.setCallbacks(
-      new CharacCallbacks(BT_WIFI_LIST_CHARACTERISTIC_NAME));
+    new CharacCallbacks(BT_WIFI_LIST_CHARACTERISTIC_NAME));
   btConfigDoneCharacteristic.setCallbacks(
-      new CharacCallbacks(BT_CONFIG_DONE_CHARACTERISTIC_NAME));
+    new CharacCallbacks(BT_CONFIG_DONE_CHARACTERISTIC_NAME));
   btWifiTestedCharacteristic.setCallbacks(
-      new CharacCallbacks(BT_WIFI_TESTED_CHARACTERISTIC_NAME));
+    new CharacCallbacks(BT_WIFI_TESTED_CHARACTERISTIC_NAME));
   btRestartCharacteristic.setCallbacks(
-      new CharacCallbacks(BT_RESTART_CHARACTERISTIC_NAME));
+    new CharacCallbacks(BT_RESTART_CHARACTERISTIC_NAME));
 
   Serial.println("Characteristic defined! Now you can read it in your phone!");
 
@@ -322,6 +364,8 @@ bool bt_saveCredToSD() {
 
   configJson["secrets"]["wifiSSID"] = tempSSID;
   configJson["secrets"]["wifiPass"] = tempWifiPass;
+  configJson["secrets"]["wsServerHostname"] = tempWsServerHostname;
+  configJson["secrets"]["wsServerPort"] = tempWsServerPort;
 
   serializeJson(configJson, fileConfigWrite);
   fileConfigWrite.close();

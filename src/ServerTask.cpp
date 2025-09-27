@@ -65,8 +65,8 @@ void messageToMethods(String message) {
 }
 
 void sendMessage(String message) {
-  Serial.println("Sending message: ");
-  Serial.println(message);
+  //Serial.println("Sending message: ");
+  //Serial.println(message);
   webSocket.sendTXT(message);
 }
 
@@ -515,7 +515,10 @@ void ServerTaskCode(void* pvParameters) {
   // for local :
   // .18 = desktop
   // .17 = laptop
-  webSocket.beginSSL(wsServerIp, wsServerPort, "/websocket");
+  //webSocket.beginSSL(wsServerHostname, wsServerPort, "/websocket");
+  Serial.println("wsServerHostname: " + wsServerHostname);
+  Serial.println("wsServerPort: " + String(wsServerPort));
+  webSocket.beginSSL(wsServerHostname, wsServerPort, "/websocket");
   webSocket.onEvent(webSocketEvent);
   webSocket.setReconnectInterval(WEBSOCKET_RECONNECT_INTERVAL);
 
