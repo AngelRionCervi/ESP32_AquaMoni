@@ -512,10 +512,11 @@ void ServerTaskCode(void* pvParameters) {
   Serial.println("Connecting to websocket server");
   // for prod:
   // webSocket.begin("dash.aqua-dash.com", 80, "/websocket");
+  // beginSSL for local testing !
   // for local :
   // .18 = desktop
   // .17 = laptop
-  webSocket.beginSSL(wsServerIp, wsServerPort, "/websocket");
+  webSocket.begin(wsServerIp, wsServerPort, "/websocket");
   webSocket.onEvent(webSocketEvent);
   webSocket.setReconnectInterval(WEBSOCKET_RECONNECT_INTERVAL);
 
